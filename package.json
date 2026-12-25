@@ -1,0 +1,16 @@
+{
+  "name": "tab-manager-local",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Local Brave and Edge profile manager",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "express": "^4.21.2",
+    "playwright-core": "^1.52.0"
+  }
+}

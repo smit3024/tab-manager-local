@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tab Manager</title>
+<style>
+:root{color-scheme:dark;font-family:Inter,Segoe UI,system-ui,sans-serif;background:#101116;color:#f4f5f7}*{box-sizing:border-box}body{margin:0}
+header{height:76px;border-bottom:1px solid #2c2e38;display:flex;align-items:center;justify-content:space-between;padding:0 clamp(18px,5vw,64px)}
+.brand{font-size:21px;font-weight:750}.logo{color:#e49a68;font-size:27px;margin-right:10px}.local{font-size:12px;color:#aeb2bf;border:1px solid #383b47;border-radius:99px;padding:8px 12px}
+main{max-width:1180px;margin:auto;padding:42px 22px 70px}.heading{display:flex;justify-content:space-between;align-items:flex-end;gap:20px;margin-bottom:28px}
+h1{font-size:clamp(28px,4vw,38px);margin:0 0 8px}.sub{color:#a4a8b5;margin:0;line-height:1.5}
+button,input,select{font:inherit}button{border:1px solid #424653;border-radius:10px;background:#222530;color:#f5f5f7;padding:10px 14px;cursor:pointer;font-weight:650}button:hover{background:#2b2f3b}button.primary{background:#e49a68;color:#21150e;border-color:#e49a68}button.danger{color:#ffaaa7}
+.notice{border:1px solid #51443e;background:#211d1b;color:#e8d9cf;padding:14px 16px;border-radius:13px;line-height:1.55;margin-bottom:22px;font-size:14px}
+.toolbar{display:flex;justify-content:space-between;margin:0 0 15px;color:#a8adba;font-size:13px}.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(245px,1fr));gap:15px}
+.card{background:#191b23;border:1px solid #343743;border-radius:15px;padding:18px;min-height:190px;display:flex;flex-direction:column;gap:13px}
+.cardtop{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}.name{font-weight:700;font-size:16px;overflow-wrap:anywhere}.pill{font-size:11px;color:#c2c5cf;border:1px solid #414552;border-radius:99px;padding:5px 8px}
+.state{font-size:12px;color:#aeb2bf}.dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:#d4a15f;margin-right:7px}.dot.on{background:#54c99a}
+.details{color:#9ea3b0;font-size:13px;line-height:1.5}.actions{display:flex;gap:8px;margin-top:auto}.actions button{flex:1;padding:9px 7px;font-size:12px}
+.empty{border:1px dashed #424653;border-radius:15px;padding:35px;text-align:center;color:#a6aab6;grid-column:1/-1}footer{color:#777e8d;font-size:12px;line-height:1.6;margin-top:24px}
+dialog{border:1px solid #454956;border-radius:16px;background:#191b23;color:#f4f5f7;width:min(440px,calc(100% - 30px));padding:0;box-shadow:0 20px 80px #0009}dialog::backdrop{background:#000a}.modal{padding:22px}.modal h2{margin:0 0 18px}.field{display:grid;gap:7px;margin:14px 0}.field label{font-size:13px;color:#b5b9c4}.field input,.field select{width:100%;padding:11px;border-radius:9px;border:1px solid #444956;background:#101218;color:white}.modal-actions{display:flex;justify-content:flex-end;gap:9px;margin-top:22px}
+.toast{position:fixed;right:20px;bottom:20px;background:#262a35;border:1px solid #4b5060;padding:12px 16px;border-radius:10px;max-width:calc(100% - 40px);display:none}
+@media(max-width:600px){.heading{align-items:flex-start;flex-direction:column}.heading button{width:100%}header{height:66px}}
+</style></head><body>
+<header><div class="brand"><span class="logo">▦</span>Tab Manager</div><span class="local">LOCAL ONLY · THIS PC</span></header>
+<main><div class="heading"><div><h1>Your accounts</h1><p class="sub">Manage up to 20 separate Brave and Edge browser profiles.</p></div><button class="primary" id="addBtn">＋ Add account</button></div>
+<div class="notice"><strong>Private by design:</strong> Each account uses a separate browser profile stored on this PC. Sign in yourself in its browser window. Tab Manager does not ask for or store website passwords or cookies.</div>
+<div class="toolbar"><span id="count">Loading accounts…</span><span>Brave + Microsoft Edge</span></div>
+<section class="grid" id="grid" aria-label="Browser accounts"></section>
+<footer>Keep the Tab Manager terminal window open. Closing a browser window keeps its profile. Deleting an account permanently erases its local browser data and saved sign-in. Start with two profiles before opening 10–20 windows; each uses memory. Follow the website's rules for multiple accounts.</footer></main>
+<dialog id="addDialog"><form class="modal" id="addForm"><h2>Add an account</h2><div class="field"><label for="accountName">Account name</label><input id="accountName" maxlength="40" placeholder="e.g. Work account 1" required></div>
+<div class="field"><label for="browser">Browser</label><select id="browser"><option value="brave">Brave</option><option value="edge">Microsoft Edge</option></select></div>
+<div class="modal-actions"><button type="button" id="cancelBtn">Cancel</button><button class="primary" type="submit">Create profile</button></div></form></dialog><div class="toast" id="toast" role="status"></div>
+<script>
+const grid=document.getElementById("grid"),count=document.getElementById("count"),dialog=document.getElementById("addDialog");let profiles=[];
+function toast(s){const e=document.getElementById("toast");e.textContent=s;e.style.display="block";clearTimeout(window.toastTimer);window.toastTimer=setTimeout(()=>e.style.display="none",4200)}
+async function api(url,options={}){const r=await fetch(url,{headers:{"Content-Type":"application/json"},...options});const d=await r.json();if(!r.ok)throw Error(d.error||"Request failed");return d}
+function esc(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+function render(){count.textContent=`${profiles.length} / 20 accounts`;if(!profiles.length){grid.innerHTML='<div class="empty">No accounts yet.<br>Choose <strong>Add account</strong> to create your first isolated browser profile.</div>';return}
+grid.innerHTML=profiles.map(p=>`<article class="card" data-id="${p.id}"><div class="cardtop"><div class="name">${esc(p.name)}</div><span class="pill">${p.browser==="brave"?"BRAVE":"EDGE"}</span></div><div class="state"><span class="dot ${p.running?"on":""}"></span>${p.running?"Browser running":"Saved profile · not running"}</div><div class="details">Separate local browser data. Your sign-in remains saved when you close the window normally.</div><div class="actions">${p.running?'<button data-action="close">Close</button>':'<button class="primary" data-action="launch">Launch</button>'}<button data-action="rename">Rename</button><button class="danger" data-action="delete">Delete</button></div></article>`).join("")}
+async function refresh(){try{profiles=await api("/api/profiles");render()}catch(e){toast(e.message)}}
+document.getElementById("addBtn").onclick=()=>{if(profiles.length>=20)return toast("Maximum 20 accounts.");dialog.showModal()};
+document.getElementById("cancelBtn").onclick=()=>dialog.close();
+document.getElementById("addForm").onsubmit=async e=>{e.preventDefault();try{await api("/api/profiles",{method:"POST",body:JSON.stringify({name:accountName.value,browser:browser.value})});dialog.close();e.target.reset();await refresh();toast("Separate profile created.")}catch(x){toast(x.message)}};
+grid.onclick=async e=>{const b=e.target.closest("button[data-action]");if(!b)return;const card=b.closest(".card"),id=card.dataset.id,p=profiles.find(x=>x.id===id),a=b.dataset.action;b.disabled=true;
+try{if(a==="launch"){await api(`/api/profiles/${id}/launch`,{method:"POST"});toast(`Launching ${p.name}. Sign in in that browser window.`)}
+if(a==="close"){await api(`/api/profiles/${id}/close`,{method:"POST"});toast("Window closed; profile data kept.")}
+if(a==="rename"){const n=prompt("New account name:",p.name);if(n&&n.trim())await api(`/api/profiles/${id}`,{method:"PATCH",body:JSON.stringify({name:n.trim()})})}
+if(a==="delete"){if(!confirm(`Delete ${p.name} and permanently erase its saved browser profile and sign-in?`))return;await api(`/api/profiles/${id}`,{method:"DELETE"});toast("Account and local browser data deleted.")}
+await refresh()}catch(x){toast(x.message)}finally{b.disabled=false}};
+refresh();setInterval(refresh,5000);
+</script></body></html>
